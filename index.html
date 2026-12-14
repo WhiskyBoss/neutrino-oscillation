@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微中子振盪 Neutrino Oscillation</title>
+<style>
+:root{--bg:#10101e;--card:#1a1a30;--card2:#21213c;--ink:#f0efff;--mut:#aaa8cc;--acc:#b18cff;--acc2:#57c7ff;--good:#5ee0a0;--bad:#ff8fa3;--line:#34345c}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC",sans-serif;background:radial-gradient(1000px 500px at 85% -10%,#33255f,transparent),var(--bg);color:var(--ink);line-height:1.55}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:clamp(24px,4.5vw,38px);margin:.2em 0}.sub{color:var(--mut);max-width:78ch}
+.badge{display:inline-block;background:#2a1d4d;color:var(--acc);border:1px solid #4a3485;border-radius:999px;padding:2px 10px;font-size:13px;margin-right:6px}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:860px){.grid{grid-template-columns:340px 1fr}.kpis{grid-template-columns:repeat(4,1fr)}}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:17px;margin:0 0 10px}.card h3{font-size:15px;margin:14px 0 6px;color:var(--acc)}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 2px}label b{color:var(--ink);float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc)}select{width:100%;padding:8px;border-radius:8px;background:#14142a;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}button{background:#2c2c52;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:14px}button:hover,button.on{background:var(--acc);color:#1d1038;border-color:var(--acc)}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.kpi .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}.kpi .k{font-size:12px;color:var(--mut)}
+canvas{width:100%;height:auto;display:block;background:#0c0c1a;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--mut)}
+.formula{background:#0c0c1a;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;overflow-x:auto;white-space:nowrap}
+.note{color:var(--mut);font-size:13px}.insight{border-left:3px solid var(--acc);padding:6px 12px;background:#ffffff10;border-radius:0 8px 8px 0}
+footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line);margin-top:26px;padding-top:14px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;margin:8px 0}.chk input{width:18px;height:18px;accent-color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<span class="badge">粒子物理</span><span class="badge">PMNS 三味</span><span class="badge">MSW 物質效應</span>
+<h1>微中子振盪</h1>
+<p class="sub">Neutrino Oscillation：三味 PMNS 混合下，微中子以質量本徵態傳播、相位差隨 L/E 累積，味機率週期性振盪。穿過地球時，ν<sub>e</sub> 與電子的帶電流前向散射加上物質位能 V=√2G<sub>F</sub>N<sub>e</sub>（MSW 效應），本頁以簡化 PREM 密度剖面（示意近似）沿弦長用 RK4 積分薛丁格型 ODE 求解。振盪參數為整理近似。</p>
+<div class="formula">P(ν<sub>α</sub>→ν<sub>β</sub>) = |Σ<sub>i</sub> U<sub>βi</sub>U*<sub>αi</sub> e<sup>−iΔm²<sub>i1</sub>L/2E</sup>|²，&nbsp; i dψ/dx = [U diag(0,Δm²<sub>21</sub>,Δm²<sub>31</sub>)U†/2E + diag(V,0,0)] ψ</div>
+</header>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="grid">
+<section class="card">
+<h2>控制</h2>
+<div class="row" id="presets">
+<button data-preset="kamland">KamLAND</button>
+<button data-preset="t2k" class="on">T2K</button>
+<button data-preset="nova">NOvA</button>
+<button data-preset="dune">DUNE</button>
+<button data-preset="atmo">大氣（穿地球）</button>
+</div>
+<label>初始味</label>
+<select id="init"><option value="0">νe 電子微中子</option>
+<option value="1" selected>νμ 緲子微中子</option><option value="2">ντ 陶子微中子</option></select>
+<label>末態味（圖中強調）</label>
+<select id="final"><option value="0" selected>νe</option>
+<option value="1">νμ</option><option value="2">ντ</option></select>
+<label class="chk"><input type="checkbox" id="anti"> 反微中子（δ→−δ、V→−V）</label>
+<label>真空基線 L（對數）<b id="v-L"></b></label>
+<input type="range" id="Llog" min="0" max="4.11" step="0.01">
+<label>能量 E（對數）<b id="v-E"></b></label>
+<input type="range" id="Elog" min="-3" max="1.3" step="0.01">
+<h3>混合參數（整理近似）</h3>
+<label>θ₁₃ <b id="v-th13"></b></label><input type="range" id="th13" min="0" max="20" step="0.01">
+<label>θ₂₃ <b id="v-th23"></b></label><input type="range" id="th23" min="30" max="60" step="0.1">
+<label>δ<sub>CP</sub> <b id="v-delta"></b></label><input type="range" id="delta" min="-180" max="180" step="1">
+<label>質量排序</label>
+<select id="hierarchy"><option value="NO">正常排序 NO（Δm²₃₁&gt;0）</option>
+<option value="IO">反轉排序 IO（Δm²₃₁&lt;0）</option></select>
+<h3>地球物質效應（MSW）</h3>
+<label>天頂角 cosθ<sub>z</sub>（−1 = 穿過地心）<b id="v-cosz"></b></label>
+<input type="range" id="cosz" min="-1" max="-0.05" step="0.01" value="-1">
+<label>密度縮放（0 = 真空）<b id="v-dscale"></b></label>
+<input type="range" id="dscale" min="0" max="2" step="0.05" value="1">
+<p class="note">θ₁₂=33.4°、Δm²₂₁=7.42×10⁻⁵ eV²、|Δm²₃₁|≈2.5×10⁻³ eV² 固定為整理近似值。物質共振只發生在特定能量與排序／反微中子組合：正常排序時 ν 在地函約 6–8 GeV 共振，反微中子則否；反轉排序互換——這是長基線實驗判讀排序的關鍵。</p>
+<div class="insight" id="insight"></div>
+</section>
+
+<section>
+<div class="card">
+<h2>真空機率對 L/E</h2>
+<canvas id="cv-loe" width="920" height="470"></canvas>
+<p class="note">三條曲線為末態 ν<sub>e</sub>/ν<sub>μ</sub>/ν<sub>τ</sub> 機率（總和恆為 1）；直線標記目前 L/E。大氣尺度（Δm²₃₁）快振盪疊加太陽尺度（Δm²₂₁）慢調制。</p>
+</div>
+<div class="card" style="margin-top:14px">
+<h2>穿地球：機率對能量（物質 vs 真空）</h2>
+<canvas id="cv-earth" width="920" height="470"></canvas>
+<p class="note">實線：沿目前弦長、簡化 PREM 密度剖面（示意）RK4 積分 ODE；虛線：同一弦長的真空機率。共振能量附近兩者差異最大。</p>
+</div>
+<div class="card" style="margin-top:14px">
+<h2>目前參數下的機率</h2>
+<table><thead><tr><th>末態</th><th>真空（基線 L）</th><th>穿地球（弦長）</th><th>真空（同弦長）</th></tr></thead>
+<tbody id="prob-body"></tbody></table>
+</div>
+</section>
+</div>
+
+<footer>
+<p><strong>免責聲明：</strong>本頁為非營利教育用途的教學模型。振盪參數為整理近似（全球擬合值隨數據更新且 δ<sub>CP</sub> 尚未精確測定），地球密度採簡化 PREM 示意剖面，未含能量解析度、通量與截面效應，不可作為實驗分析依據。</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+const DEG=Math.PI/180;
+const K_PHASE=1.26693; /* sin²(K Δm²[eV²] L[km]/E[GeV]) */
+const HBARC_EV_KM=1.97327e-10; /* ħc in eV·km */
+const R_EARTH=6371; /* km */
+const DEFAULTS={th12:33.44,th23:49.2,th13:8.57,delta:-90,
+  dm21:7.42e-5,dm31:2.51e-3,anti:false};
+const FLAVORS=["νe","νμ","ντ"];
+const PRESETS={
+  kamland:{L:180,E:0.004,init:0,final:0,anti:true,cosz:-0.3,label:"KamLAND"},
+  t2k:{L:295,E:0.6,init:1,final:0,anti:false,cosz:-0.5,label:"T2K"},
+  nova:{L:810,E:2.0,init:1,final:0,anti:false,cosz:-0.6,label:"NOvA"},
+  dune:{L:1300,E:2.5,init:1,final:0,anti:false,cosz:-0.7,label:"DUNE"},
+  atmo:{L:12742,E:5.0,init:1,final:1,anti:false,cosz:-1,label:"大氣"}
+};
+function withDefaults(p){return Object.assign({},DEFAULTS,p||{});}
+/* PMNS matrix, standard parametrisation; entries [re,im].
+   Antineutrinos conjugate U (δ→−δ). */
+function pmns(pIn){
+  const p=withDefaults(pIn);
+  const c12=Math.cos(p.th12*DEG),s12=Math.sin(p.th12*DEG);
+  const c23=Math.cos(p.th23*DEG),s23=Math.sin(p.th23*DEG);
+  const c13=Math.cos(p.th13*DEG),s13=Math.sin(p.th13*DEG);
+  const d=(p.anti?-p.delta:p.delta)*DEG,cd=Math.cos(d),sd=Math.sin(d);
+  /* e^{±iδ} factors written out */
+  const U=[
+    [[c12*c13,0],[s12*c13,0],[s13*cd,-s13*sd]],
+    [[-s12*c23-c12*s23*s13*cd,-c12*s23*s13*sd],
+     [c12*c23-s12*s23*s13*cd,-s12*s23*s13*sd],[s23*c13,0]],
+    [[s12*s23-c12*c23*s13*cd,-c12*c23*s13*sd],
+     [-c12*s23-s12*c23*s13*cd,-s12*c23*s13*sd],[c23*c13,0]]
+  ];
+  return U;
+}
+function vacuumProbabilities(init,L,E,pIn){
+  const p=withDefaults(pIn),U=pmns(p);
+  const dm=[0,p.dm21,p.dm31],out=[0,0,0];
+  for(let beta=0;beta<3;beta++){
+    let re=0,im=0;
+    for(let i=0;i<3;i++){
+      const phase=2*K_PHASE*dm[i]*L/E;
+      const cp=Math.cos(phase),sp=Math.sin(phase);
+      /* U[beta][i] * conj(U[init][i]) * exp(-i phase) */
+      const a=U[beta][i],b=U[init][i];
+      const pr=a[0]*b[0]+a[1]*b[1],pi=a[1]*b[0]-a[0]*b[1];
+      re+=pr*cp+pi*sp;im+=pi*cp-pr*sp;
+    }
+    out[beta]=re*re+im*im;
+  }
+  return out;
+}
+function vacuumProbability(init,final,L,E,p){
+  return vacuumProbabilities(init,L,E,p)[final];}
+/* Simplified PREM-like density (g/cm³) vs r/R — 示意近似. */
+const PREM=[[0,13.1],[0.19,12.8],[0.20,12.2],[0.55,9.9],[0.56,5.6],
+  [0.80,4.6],[0.90,3.9],[0.97,3.4],[0.995,3.0],[1,2.7]];
+function earthDensity(rKm){
+  const x=Math.min(1,Math.max(0,rKm/R_EARTH));
+  for(let i=1;i<PREM.length;i++){
+    if(x<=PREM[i][0]){const a=PREM[i-1],b=PREM[i];
+      return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}}
+  return PREM[PREM.length-1][1];
+}
+function electronFraction(rKm){return rKm<0.55*R_EARTH?0.467:0.494;}
+/* Matter potential V = √2 G_F N_e ≈ 7.63e-14 · ρ·Y_e  eV */
+function matterPotential(rKm,pIn){
+  const p=withDefaults(pIn);
+  const v=7.632e-14*earthDensity(rKm)*electronFraction(rKm);
+  return p.anti?-v:v;
+}
+function chordLength(cosz){return cosz>=0?0:-2*R_EARTH*cosz;}
+function radiusAt(s,cosz){
+  const L=chordLength(cosz),b=R_EARTH*Math.sqrt(Math.max(0,1-cosz*cosz));
+  const d=s-L/2;return Math.sqrt(b*b+d*d);
+}
+/* Flavour-basis Hamiltonian in km⁻¹: vacuum part constant, V(s) added
+   to the ee entry. H entries [re,im], Hermitian 3×3. */
+function vacuumHamiltonian(E,pIn){
+  const p=withDefaults(pIn),U=pmns(p),dm=[0,p.dm21,p.dm31];
+  const scale=1/(2*E*1e9*HBARC_EV_KM); /* 1/(2E) with E in eV → km⁻¹ */
+  const H=[];
+  for(let a=0;a<3;a++){H.push([]);
+    for(let b=0;b<3;b++){let re=0,im=0;
+      for(let i=0;i<3;i++){const u=U[a][i],v=U[b][i];
+        re+=dm[i]*(u[0]*v[0]+u[1]*v[1]);
+        im+=dm[i]*(u[1]*v[0]-u[0]*v[1]);}
+      H[a].push([re*scale,im*scale]);}}
+  return H;
+}
+/* RK4 integration of i dψ/dx = H(x) ψ along an Earth chord. */
+function matterProbabilities(init,E,cosz,pIn,opts){
+  const p=withDefaults(pIn);opts=opts||{};
+  const densityScale=opts.densityScale===undefined?1:opts.densityScale;
+  const L=chordLength(cosz);
+  if(L<=0){const o=[0,0,0];o[init]=1;return o;}
+  const H=vacuumHamiltonian(E,p);
+  const vacRate=Math.max(Math.abs(p.dm31),Math.abs(p.dm21))/
+    (2*E*1e9*HBARC_EV_KM);
+  const matRate=Math.abs(matterPotential(0,p))/HBARC_EV_KM*densityScale;
+  let steps=Math.ceil(L*(vacRate+matRate)/0.08);
+  steps=Math.max(200,Math.min(opts.maxSteps||30000,steps));
+  const h=L/steps;
+  /* precompute V at nodes and midpoints (RK4 stage points) */
+  const Vs=new Array(2*steps+1);
+  for(let i=0;i<=2*steps;i++)
+    Vs[i]=matterPotential(radiusAt(i*h/2,cosz),p)*densityScale/HBARC_EV_KM;
+  let psi=[[0,0],[0,0],[0,0]];psi[init]=[1,0];
+  const deriv=(vi,ps)=>{
+    const V=Vs[vi];
+    const out=[];
+    for(let a=0;a<3;a++){let re=0,im=0;
+      for(let b=0;b<3;b++){
+        const hre=H[a][b][0]+(a===0&&b===0?V:0),him=H[a][b][1];
+        re+=hre*ps[b][0]-him*ps[b][1];
+        im+=hre*ps[b][1]+him*ps[b][0];}
+      out.push([im,-re]);} /* dψ/dx = −iHψ */
+    return out;
+  };
+  const add=(ps,k,f)=>ps.map((c,i)=>[c[0]+f*k[i][0],c[1]+f*k[i][1]]);
+  for(let n=0;n<steps;n++){
+    const k1=deriv(2*n,psi),k2=deriv(2*n+1,add(psi,k1,h/2));
+    const k3=deriv(2*n+1,add(psi,k2,h/2)),k4=deriv(2*n+2,add(psi,k3,h));
+    psi=psi.map((c,i)=>[c[0]+h/6*(k1[i][0]+2*k2[i][0]+2*k3[i][0]+k4[i][0]),
+                         c[1]+h/6*(k1[i][1]+2*k2[i][1]+2*k3[i][1]+k4[i][1])]);
+  }
+  return psi.map(c=>c[0]*c[0]+c[1]*c[1]);
+}
+function matterProbability(init,final,E,cosz,p,opts){
+  return matterProbabilities(init,E,cosz,p,opts)[final];}
+/* MSW resonance energy (GeV) at given density; signed by Δm²31 and
+   anti flag — negative means no resonance for this combination. */
+function resonanceEnergy(rho,Ye,pIn){
+  const p=withDefaults(pIn);
+  const V=7.632e-14*rho*Ye*(p.anti?-1:1);
+  const eEV=p.dm31*Math.cos(2*p.th13*DEG)/(2*V);
+  return eEV/1e9;
+}
+function oscillationLength(E,dm2){return 2.48*E/Math.abs(dm2);} /* km */
+
+const state={preset:"t2k",init:1,final:0,anti:false,L:295,E:0.6,
+  th13:DEFAULTS.th13,th23:DEFAULTS.th23,delta:DEFAULTS.delta,
+  hierarchy:"NO",cosz:-1,densityScale:1};
+function params(){return {th12:DEFAULTS.th12,th23:state.th23,th13:state.th13,
+  delta:state.delta,dm21:DEFAULTS.dm21,
+  dm31:state.hierarchy==="IO"?-2.49e-3:2.51e-3,anti:state.anti};}
+
+const $=id=>document.getElementById(id);
+const fmt=(x,n)=>(x===null||x===undefined||!isFinite(x))?"—":x.toFixed(n===undefined?3:n);
+const fmtE=e=>e<0.01?fmt(e*1000,1)+" MeV":fmt(e,3)+" GeV";
+const fmtL=l=>l>=1000?fmt(l,0)+" km":fmt(l,0)+" km";
+function ctxOf(id){const cv=$(id);if(!cv||!cv.getContext)return null;
+  try{return cv.getContext("2d");}catch(e){return null;}}
+const COLORS=["#57c7ff","#b18cff","#5ee0a0"];
+let lastVac=null,lastMatter=null,lastVacChord=null;
+function refresh(){
+  const p=params(),Lchord=chordLength(state.cosz);
+  lastVac=vacuumProbabilities(state.init,state.L,state.E,p);
+  lastMatter=matterProbabilities(state.init,state.E,state.cosz,p,
+    {densityScale:state.densityScale});
+  lastVacChord=vacuumProbabilities(state.init,Lchord,state.E,p);
+  $("init").value=state.init;$("final").value=state.final;
+  $("anti").checked=state.anti;$("hierarchy").value=state.hierarchy;
+  $("Llog").value=Math.log10(state.L);$("Elog").value=Math.log10(state.E);
+  $("th13").value=state.th13;$("th23").value=state.th23;
+  $("delta").value=state.delta;$("cosz").value=state.cosz;
+  $("dscale").value=state.densityScale;
+  $("v-L").textContent=fmtL(state.L);$("v-E").textContent=fmtE(state.E);
+  $("v-th13").textContent=fmt(state.th13,2)+"°";
+  $("v-th23").textContent=fmt(state.th23,1)+"°";
+  $("v-delta").textContent=fmt(state.delta,0)+"°";
+  $("v-cosz").textContent=fmt(state.cosz,2);
+  $("v-dscale").textContent=fmt(state.densityScale,2)+"×";
+  const res=resonanceEnergy(4.5,0.494,p);
+  const kpis=[
+    ["P("+FLAVORS[state.init]+"→"+FLAVORS[state.final]+") 真空",
+      fmt(lastVac[state.final],4),"L="+fmtL(state.L)+"，E="+fmtE(state.E)],
+    ["同躍遷穿地球",fmt(lastMatter[state.final],4),
+      "弦長 "+fmtL(Lchord)+"（同弦長真空 "+fmt(lastVacChord[state.final],4)+"）"],
+    ["大氣振盪長度",fmtL(oscillationLength(state.E,p.dm31)),
+      "太陽尺度 "+fmtL(oscillationLength(state.E,p.dm21))],
+    ["地函 MSW 共振能量",res>0?fmt(res,2)+" GeV":"無（此組合）",
+      "ρ=4.5 g/cm³ 示意"]
+  ];
+  $("kpis").innerHTML=kpis.map(k=>'<div class="kpi"><div class="k">'+k[0]+
+    '</div><div class="v">'+k[1]+'</div><div class="k">'+k[2]+"</div></div>").join("");
+  $("prob-body").innerHTML=FLAVORS.map((f,i)=>"<tr><td>"+f+"</td><td>"+
+    fmt(lastVac[i],4)+"</td><td>"+fmt(lastMatter[i],4)+"</td><td>"+
+    fmt(lastVacChord[i],4)+"</td></tr>").join("")+
+    "<tr><td>總和</td><td>"+fmt(lastVac.reduce((a,b)=>a+b,0),4)+
+    "</td><td>"+fmt(lastMatter.reduce((a,b)=>a+b,0),4)+"</td><td>"+
+    fmt(lastVacChord.reduce((a,b)=>a+b,0),4)+"</td></tr>";
+  const diff=lastMatter[state.final]-lastVacChord[state.final];
+  $("insight").innerHTML="物質效應使此躍遷機率相對同弦長真空"+
+    (diff>=0?"增加 ":"減少 ")+fmt(Math.abs(diff),4)+"。"+
+    (res>0?"目前排序與微中子／反微中子組合在地函密度下於約 "+fmt(res,1)+
+      " GeV 共振（νe 混合被放大）。"
+     :"目前組合在地球物質中無 MSW 共振（共振出現在相反排序或反微中子）——切換排序或勾選反微中子比較。");
+  drawLoE(p);drawEarth(p);
+}
+function plotFrame(ctx,W,H,pad,xl){
+  ctx.strokeStyle="#34345c";ctx.fillStyle="#aaa8cc";ctx.font="13px system-ui";
+  ctx.strokeRect(pad.l,pad.t,W-pad.l-pad.r,H-pad.t-pad.b);
+  for(let i=0;i<=4;i++){const py=H-pad.b-(H-pad.t-pad.b)*i/4;
+    ctx.fillText(fmt(i/4,2),14,py+4);}
+  ctx.fillText(xl,W/2-70,H-6);
+  ctx.save();ctx.translate(15,H/2+20);ctx.rotate(-Math.PI/2);
+  ctx.fillText("機率 P",0,0);ctx.restore();
+}
+function drawLoE(p){
+  const ctx=ctxOf("cv-loe");if(!ctx)return;
+  const W=920,H=470,pad={l:56,r:16,t:16,b:44};
+  ctx.clearRect(0,0,W,H);plotFrame(ctx,W,H,pad,"L/E (km/GeV，對數)");
+  const lo=-1,hi=5; /* log10 L/E */
+  const X=v=>pad.l+(v-lo)/(hi-lo)*(W-pad.l-pad.r);
+  const Y=v=>H-pad.b-v*(H-pad.t-pad.b);
+  ctx.fillStyle="#aaa8cc";
+  for(let e=lo;e<=hi;e++)ctx.fillText("10^"+e,X(e)-12,H-pad.b+18);
+  for(let beta=0;beta<3;beta++){
+    ctx.strokeStyle=COLORS[beta];ctx.lineWidth=beta===state.final?3:1.6;
+    ctx.beginPath();
+    for(let i=0;i<=360;i++){const le=Math.pow(10,lo+(hi-lo)*i/360);
+      const pr=vacuumProbabilities(state.init,le,1,p)[beta];
+      i?ctx.lineTo(X(Math.log10(le)),Y(pr)):ctx.moveTo(X(Math.log10(le)),Y(pr));}
+    ctx.stroke();}
+  ctx.lineWidth=1;ctx.strokeStyle="#ffffff";ctx.setLineDash([5,4]);
+  const cur=Math.log10(state.L/state.E);
+  if(cur>=lo&&cur<=hi){ctx.beginPath();ctx.moveTo(X(cur),pad.t);
+    ctx.lineTo(X(cur),H-pad.b);ctx.stroke();}
+  ctx.setLineDash([]);ctx.font="14px system-ui";
+  FLAVORS.forEach((f,i)=>{ctx.fillStyle=COLORS[i];
+    ctx.fillText("→"+f,pad.l+12+i*64,pad.t+18);});
+}
+function drawEarth(p){
+  const ctx=ctxOf("cv-earth");if(!ctx)return;
+  const W=920,H=470,pad={l:56,r:16,t:16,b:44};
+  ctx.clearRect(0,0,W,H);
+  plotFrame(ctx,W,H,pad,"能量 E (GeV，對數) — "+FLAVORS[state.init]+
+    "→"+FLAVORS[state.final]);
+  const lo=Math.log10(0.2),hi=Math.log10(20),Lchord=chordLength(state.cosz);
+  const X=v=>pad.l+(v-lo)/(hi-lo)*(W-pad.l-pad.r);
+  const Y=v=>H-pad.b-v*(H-pad.t-pad.b);
+  ctx.fillStyle="#aaa8cc";
+  [0.2,0.5,1,2,5,10,20].forEach(e=>
+    ctx.fillText(String(e),X(Math.log10(e))-8,H-pad.b+18));
+  const curve=(fn,dash,color,width)=>{
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);
+    ctx.beginPath();
+    for(let i=0;i<=64;i++){const E=Math.pow(10,lo+(hi-lo)*i/64);
+      const pr=fn(E);i?ctx.lineTo(X(Math.log10(E)),Y(pr))
+        :ctx.moveTo(X(Math.log10(E)),Y(pr));}
+    ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1;};
+  curve(E=>vacuumProbabilities(state.init,Lchord,E,p)[state.final],
+    [6,4],"#aaa8cc",1.8);
+  curve(E=>matterProbabilities(state.init,E,state.cosz,p,
+    {densityScale:state.densityScale,maxSteps:1800})[state.final],
+    [],COLORS[state.final],2.8);
+  const cur=Math.log10(state.E);
+  if(cur>=lo&&cur<=hi){ctx.strokeStyle="#ffffff";ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(X(cur),pad.t);ctx.lineTo(X(cur),H-pad.b);
+    ctx.stroke();ctx.setLineDash([]);}
+  ctx.font="14px system-ui";ctx.fillStyle=COLORS[state.final];
+  ctx.fillText("物質（ODE）",pad.l+12,pad.t+18);
+  ctx.fillStyle="#aaa8cc";ctx.fillText("真空",pad.l+120,pad.t+18);
+}
+function setPreset(name){
+  const pr=PRESETS[name];if(!pr)return;
+  state.preset=name;state.L=pr.L;state.E=pr.E;state.init=pr.init;
+  state.final=pr.final;state.anti=pr.anti;state.cosz=pr.cosz;
+  document.querySelectorAll("#presets button").forEach(b=>
+    b.classList.toggle("on",b.dataset.preset===name));
+  refresh();
+}
+document.querySelectorAll("#presets button").forEach(b=>
+  b.addEventListener("click",()=>setPreset(b.dataset.preset)));
+$("init").addEventListener("change",e=>{state.init=+e.target.value;refresh();});
+$("final").addEventListener("change",e=>{state.final=+e.target.value;refresh();});
+$("anti").addEventListener("change",e=>{state.anti=e.target.checked;refresh();});
+$("Llog").addEventListener("input",e=>{state.L=Math.pow(10,+e.target.value);refresh();});
+$("Elog").addEventListener("input",e=>{state.E=Math.pow(10,+e.target.value);refresh();});
+$("th13").addEventListener("input",e=>{state.th13=+e.target.value;refresh();});
+$("th23").addEventListener("input",e=>{state.th23=+e.target.value;refresh();});
+$("delta").addEventListener("input",e=>{state.delta=+e.target.value;refresh();});
+$("hierarchy").addEventListener("change",e=>{state.hierarchy=e.target.value;refresh();});
+$("cosz").addEventListener("input",e=>{state.cosz=+e.target.value;refresh();});
+$("dscale").addEventListener("input",e=>{state.densityScale=+e.target.value;refresh();});
+refresh();
+
+window.__app={DEFAULTS:DEFAULTS,PRESETS:PRESETS,state:state,params:params,
+  pmns:pmns,vacuumProbabilities:vacuumProbabilities,
+  vacuumProbability:vacuumProbability,earthDensity:earthDensity,
+  electronFraction:electronFraction,matterPotential:matterPotential,
+  chordLength:chordLength,radiusAt:radiusAt,
+  vacuumHamiltonian:vacuumHamiltonian,
+  matterProbabilities:matterProbabilities,
+  matterProbability:matterProbability,resonanceEnergy:resonanceEnergy,
+  oscillationLength:oscillationLength,setPreset:setPreset,refresh:refresh,
+  get lastVac(){return lastVac;},get lastMatter(){return lastMatter;}};
+</script>
+</body>
+</html>
